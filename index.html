@@ -157,7 +157,9 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 
 <script>
 {
+// Scripts are where the plans get written, so they can be edited here. The Lore is the final copy: read only on phones.
 const BRANCH = 'main', PROFILES = 'hub-profiles', LORE = ['Lore Bible', 'Docs/Lore.md'];
+const isLore = () => DOCS[docIdx][1] === LORE[1];
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 // The Hub's Phone code opens this page as ...#k=<the Hub's GitHub sign-in>&r=<owner>/<repo>. Keep them, then wipe the address.
@@ -271,17 +273,18 @@ async function loadDocList() {
   events = list;
   DOCS = [LORE].concat(list.filter(e => e.path).map(e => [e.title, e.path]));
   const want = store.get('mw.docPath'), i = DOCS.findIndex(d => d[1] === want);
-  if (i >= 0) docIdx = i; else if (docIdx >= DOCS.length) docIdx = 0;
+  if (i >= 0) docIdx = i; else if (!want) docIdx = DOCS.length > 1 ? 1 : 0; else if (docIdx >= DOCS.length) docIdx = 0;   // first time: the first script
   renderDocList();
 }
 function renderDocList() {
   let n = 0;
-  $('docList').innerHTML = '<button data-p="' + esc(LORE[1]) + '"' + (DOCS[docIdx][1] === LORE[1] ? ' class="on"' : '') + '>' + esc(LORE[0]) + '</button>' +
-    '<div class="cap">Scripts, in story order</div>' +
+  $('docList').innerHTML = '<div class="cap">Scripts, in story order (edit these)</div>' +
     (events.length ? events.map(e => { n++;
       const num = '<span class="num">' + n + '.</span>';
       return e.path ? '<button data-p="' + esc(e.path) + '"' + (DOCS[docIdx][1] === e.path ? ' class="on"' : '') + '>' + num + esc(e.title) + '</button>'
-                    : '<div class="none">' + num + esc(e.title) + ' (no script yet)</div>'; }).join('') : '<div class="none">No scripts yet.</div>');
+                    : '<div class="none">' + num + esc(e.title) + ' (no script yet)</div>'; }).join('') : '<div class="none">No scripts yet.</div>') +
+    '<div class="cap">The final copy (read only)</div>' +
+    '<button data-p="' + esc(LORE[1]) + '"' + (isLore() ? ' class="on"' : '') + '>' + esc(LORE[0]) + '</button>';
   $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
 }
 $('docBtn').addEventListener('click', () => { renderDocList(); $('docSheet').classList.remove('hide'); loadDocList().catch(() => {}); });
@@ -308,14 +311,14 @@ async function loadDoc() {
     const changed = f.sha !== docSha;
     docText = f.text; docSha = f.sha;
     if (changed) renderDoc();
-    $('docInfo').textContent = DOCS[docIdx][1];
+    $('docInfo').textContent = DOCS[docIdx][1] + (isLore() ? '  ·  final copy, read only' : '');
     lastChange(want);
   } catch (e) { $('docInfo').innerHTML = '<span class="err">Couldn\'t load it: ' + esc(e.message) + '</span>'; }
 }
 async function lastChange(want) {
   try {
     const c = (await gh(repo('/commits?path=' + encodeURIComponent(DOCS[want][1]) + '&sha=' + BRANCH + '&per_page=1')))[0];
-    if (c && want === docIdx) $('docInfo').textContent = DOCS[want][1] + '  ·  last changed ' + ago(new Date(c.commit.committer.date)) + ' by ' + nameOf(c.author ? c.author.login : c.commit.author.name);
+    if (c && want === docIdx) $('docInfo').textContent = DOCS[want][1] + (want === 0 ? '  ·  final copy, read only' : '') + '  ·  last changed ' + ago(new Date(c.commit.committer.date)) + ' by ' + nameOf(c.author ? c.author.login : c.commit.author.name);
   } catch (e) {}
 }
 
@@ -376,11 +379,13 @@ function mdBlock(lines) {
 }
 function renderDoc() {
   const d = splitDoc(docText); docLines = d.lines; sections = d.secs;
+  const edit = !isLore();
   $('doc').innerHTML = sections.map((s, i) => {
     const body = mdBlock(docLines.slice(s.level ? s.start + 1 : s.start, s.end));
-    if (!s.level) return body + (body ? '<div class="intro-ed"><button class="ed" data-s="0">Edit</button></div>' : '');
-    return '<h' + s.level + ' id="s' + i + '"><span>' + inline(docLines[s.start].replace(/^#+\s+/, '')) + '</span><button class="ed" data-s="' + i + '" aria-label="Edit this section">Edit</button></h' + s.level + '>' + body;
-  }).join('') + '<p style="text-align:center;margin-top:40px"><button class="ed" data-s="end">+ Add a section at the end</button></p>';
+    if (!s.level) return body + (body && edit ? '<div class="intro-ed"><button class="ed" data-s="0">Edit</button></div>' : '');
+    return '<h' + s.level + ' id="s' + i + '"><span>' + inline(docLines[s.start].replace(/^#+\s+/, '')) + '</span>' +
+      (edit ? '<button class="ed" data-s="' + i + '" aria-label="Edit this section">Edit</button>' : '') + '</h' + s.level + '>' + body;
+  }).join('') + (edit ? '<p style="text-align:center;margin-top:40px"><button class="ed" data-s="end">+ Add a section at the end</button></p>' : '');
   $('secList').innerHTML = sections.map((s, i) => s.level ? '<button class="l' + Math.max(2, s.level) + '" data-s="' + i + '">' + esc(s.title) + '</button>' : '').join('');
 }
 $('doc').addEventListener('click', e => { const b = e.target.closest('.ed'); if (b) openEditor(b.dataset.s); });
