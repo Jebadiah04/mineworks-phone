@@ -65,7 +65,18 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 .doc th,.doc td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
 .doc th{font-family:var(--ui);color:var(--dim);font-size:13px}
 .doc td:first-child{min-width:7em}
-.intro-ed{display:flex;justify-content:flex-end;margin-top:8px}
+.crumb{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 0;min-height:52px}
+.crumb b{font-size:22px;padding-left:4px}
+.groups,.ideas{display:grid;gap:8px;padding:4px 12px 8px}
+.grp,.idea{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;min-height:56px;border-radius:12px;font-size:17px}
+.grp small{color:var(--dim);font-weight:500;font-size:13px}
+.idea{font-family:var(--read);font-weight:700;font-size:17px;justify-content:center}
+.grp:active,.idea:active{background:#3a3740}
+.gtitle{font-size:26px;line-height:1.15;margin:4px 16px 12px;color:var(--lamp);text-wrap:balance}
+.newgrp{display:flex;gap:8px;padding:8px 12px 24px}
+.ideabar{display:flex;gap:8px;padding:0 12px;max-width:720px;margin:0 auto}
+.ideabar .go{flex:1}
+button.err{color:var(--warn)}
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(10,9,11,.7);display:flex;align-items:flex-end}
 .sheet>div{background:var(--head);width:100%;max-height:88vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
@@ -132,7 +143,8 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 </section>
 
 <main id="app" class="hide">
-  <div id="tab-story">
+  <div id="tab-scripts"><div id="scr"></div></div>
+  <div id="tab-story" class="hide">
     <div class="bar"><button id="docBtn" class="grow" style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></button><button id="secBtn">Sections</button></div>
     <p class="kind" id="docKind"></p>
     <p class="note" id="docInfo"></p>
@@ -156,15 +168,14 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 <div class="editor hide" id="editor">
   <div class="top"><button class="ghost" id="edCancel">Cancel</button><span class="ttl" id="edTitle"></span><button class="go" id="edSave">Save</button></div>
   <textarea id="edText" spellcheck="true" autocapitalize="sentences"></textarea>
-  <div class="msg" id="edMsg">Markdown: ## heading, **bold**, _italic_, - list. Add a new section by typing a new ## heading.</div>
+  <div class="msg" id="edMsg"></div>
 </div>
 
 <script>
 {
 // Scripts are where the plans get written, so they can be edited here. The Lore is the final copy: read only on phones.
-// The Lore docs (the Hub's Lore page, without its scripts). DOCS = these first, then the scripts.
+// The Lore docs (the Hub's Lore page, without its scripts).
 const BRANCH = 'main', PROFILES = 'hub-profiles', LORES = [['Lore Bible', 'Docs/Lore.md'], ['Mine Levels', 'Docs/Mine_Levels.md']];
-const isLore = () => docIdx < LORES.length;
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 // The Hub's Phone code opens this page as ...#k=<the Hub's GitHub sign-in>&r=<owner>/<repo>. Keep them, then wipe the address.
@@ -176,7 +187,7 @@ const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},
 const [OWNER, REPO] = (store.get('mw.repo') || 'Jebadiah04/minehorror').split('/');
 // Phones keep a copy of this page for a while. Each time it opens, ask for the newest one, and switch to it if it's
 // different. publish_phone.ps1 stamps PAGE_VERSION when it uploads; 'dev' = a copy that isn't online.
-const PAGE_VERSION = '5b1c2d9bbf';
+const PAGE_VERSION = '17ddf0ab0e';
 if (PAGE_VERSION !== 'dev') (async () => {
   try {
     const t = await (await fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})).text();
@@ -187,9 +198,9 @@ if (PAGE_VERSION !== 'dev') (async () => {
     }
   } catch (e) {}
 })();
-let DOCS = LORES.slice(), events = [];
+const DOCS = LORES;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let token = store.get('mw.token'), me = '', docIdx = 0, tab = 'scripts', listErr = '';
+let token = store.get('mw.token'), me = '', docIdx = 0, tab = 'scripts';
 let docText = '', docSha = '', docLines = [], sections = [], editing = null, chatIssue = 0, chatTimer = 0, lastChatId = 0;
 const names = {}, photos = {};
 
@@ -222,7 +233,6 @@ async function start() {
   $('signin').classList.add('hide'); $('hdr').classList.remove('hide'); $('app').classList.remove('hide');
   $('who').textContent = me;
   loadProfiles();
-  try { await loadDocList(); } catch (e) { listErr = e.message; }
   const saved = store.get('mw.tab');
   showTab(['scripts', 'lore', 'chat', 'tasks'].includes(saved) ? saved : 'scripts');
 }
@@ -231,23 +241,15 @@ $('signForm').addEventListener('submit', e => { e.preventDefault(); const t = $(
 $('outBtn').addEventListener('click', () => { token = null; store.set('mw.token', null); clearInterval(chatTimer); showSignIn('Signed out. Your sign-in is gone from this phone.'); });
 
 /* ---------- tabs ---------- */
-// Scripts and Lore share one reader: Scripts shows the picked script (editable), Lore the picked Lore doc (read only).
-const pickScript = () => { const want = store.get('mw.docPath'), i = DOCS.findIndex((d, k) => k >= LORES.length && d[1] === want); return i >= 0 ? i : LORES.length; };
 const pickLore = () => { const i = LORES.findIndex(d => d[1] === store.get('mw.lorePath')); return i >= 0 ? i : 0; };
 function showTab(t) {
   tab = t; store.set('mw.tab', t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  const panel = t === 'scripts' || t === 'lore' ? 'story' : t;
-  ['story', 'chat', 'tasks'].forEach(n => $('tab-' + n).classList.toggle('hide', n !== panel));
+  const panel = t === 'lore' ? 'story' : t;
+  ['scripts', 'story', 'chat', 'tasks'].forEach(n => $('tab-' + n).classList.toggle('hide', n !== panel));
   clearInterval(chatTimer);
-  if (panel === 'story') {
-    $('docBtn').classList.remove('hide');
-    $('secBtn').classList.remove('hide');
-    if (t === 'scripts' && DOCS.length <= LORES.length) return noScripts();
-    const idx = t === 'lore' ? pickLore() : pickScript();
-    if (idx !== docIdx) { docIdx = idx; docSha = ''; window.scrollTo(0, 0); }
-    loadDoc();
-  }
+  if (t === 'scripts') showScripts(false);
+  if (t === 'lore') { const idx = pickLore(); if (idx !== docIdx) { docIdx = idx; docSha = ''; window.scrollTo(0, 0); } loadDoc(); }
   if (t === 'chat') { loadChat(true); chatTimer = setInterval(() => { if (!document.hidden) loadChat(false); }, 20000); }
   if (t === 'tasks') loadTasks();
 }
@@ -276,68 +278,20 @@ function avatar(l) {
   return '<img alt="" src="' + esc(src) + '" onerror="this.outerHTML=\'<span class=av>' + esc(nameOf(l)[0] || '?').toUpperCase() + '</span>\'">';
 }
 
-/* ---------- story ---------- */
-// The scripts, in story order: the table in Docs/Story_Order.md (the Hub's Scripts tab keeps it), plus any script
-// in Docs/Scripts nobody has placed yet. No order file yet: the Docs/*_Script.md files.
-const tcells = row => { const out = []; let cur = ''; const r = row.trim().replace(/^\|/, '');
-  for (let i = 0; i < r.length; i++) { if (r[i] === '\\' && r[i + 1] === '|') { cur += '|'; i++; } else if (r[i] === '|') { out.push(cur.trim()); cur = ''; } else cur += r[i]; }
-  if (cur.trim()) out.push(cur.trim()); return out; };
-const unlink = c => { const m = /\]\(\s*<?([^)>]+)>?\s*\)/.exec(c); let p = (m ? m[1] : c).trim().replace(/^`|`$/g, '').replace(/\\/g, '/'); return p.replace(/^Docs\//i, ''); };
-const tidy = f => f.replace(/^.*\//, '').replace(/\.md$/i, '').replace(/_/g, ' ');
-async function loadDocList() {
-  const cur = DOCS[docIdx] && DOCS[docIdx][1], list = []; let haveOrder = false;
-  try {
-    const f = await gh(repo('/contents/Docs/Story_Order.md?ref=' + BRANCH)); haveOrder = true;
-    for (const raw of b64dec(f.content).split(/\r?\n/)) {
-      const t = raw.trim(); if (!t.startsWith('|')) continue;
-      const c = tcells(t); if (c.length < 2 || c[0] === '#' || c[0].startsWith('-')) continue;
-      const script = c.length > 2 ? unlink(c[2]) : '';
-      if (c[1] || script) list.push({title: c[1].replace(/[*_`]/g, '') || tidy(script), path: script ? 'Docs/' + script : ''});
-    }
-  } catch (e) { if (e.status !== 404) throw e; }
-  const known = new Set(list.map(e => e.path.toLowerCase())), extra = [];
-  const ls = async dir => { try { return (await gh(repo('/contents/' + dir + '?ref=' + BRANCH))).filter(f => f.type === 'file' && /\.md$/i.test(f.name)); } catch (e) { if (e.status === 404) return []; throw e; } };
-  if (!haveOrder) extra.push(...(await ls('Docs')).filter(f => /_Script\.md$/i.test(f.name)).map(f => f.path));
-  extra.push(...(await ls('Docs/Scripts')).map(f => f.path));
-  for (const pth of extra) if (!known.has(pth.toLowerCase())) { known.add(pth.toLowerCase()); list.push({title: tidy(pth), path: pth}); }
-  events = list;
-  DOCS = LORES.concat(list.filter(e => e.path).map(e => [e.title, e.path]));
-  const i = DOCS.findIndex(d => d[1] === cur);
-  docIdx = i >= 0 ? i : 0;
-  listErr = '';
-  renderDocList();
-}
+/* ---------- lore (read only) ---------- */
 function renderDocList() {
-  let n = 0;
-  if (isLore()) {
-    $('docList').innerHTML = '<div class="cap">Lore, the final copy (read only)</div>' +
-      LORES.map((d, k) => '<button data-p="' + esc(d[1]) + '"' + (k === docIdx ? ' class="on"' : '') + '>' + esc(d[0]) + '</button>').join('');
-    $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
-    return;
-  }
-  $('docList').innerHTML = '<div class="cap">Scripts, in story order</div>' +
-    (events.length ? events.map(e => { n++;
-      const num = '<span class="num">' + n + '.</span>';
-      return e.path ? '<button data-p="' + esc(e.path) + '"' + (DOCS[docIdx][1] === e.path ? ' class="on"' : '') + '>' + num + esc(e.title) + '</button>'
-                    : '<div class="none">' + num + esc(e.title) + ' (no script yet)</div>'; }).join('') : '<div class="none">No scripts yet.</div>');
+  $('docList').innerHTML = '<div class="cap">Lore, the final copy (read only)</div>' +
+    LORES.map((d, k) => '<button data-p="' + esc(d[1]) + '"' + (k === docIdx ? ' class="on"' : '') + '>' + esc(d[0]) + '</button>').join('');
   $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
 }
-// The Scripts tab with nothing to show: say why, with a way to try again.
-function noScripts() {
-  $('docKind').className = 'kind ' + (listErr ? 'l err' : 'l');
-  $('docKind').textContent = listErr ? "Couldn't load the list of scripts: " + listErr : "No scripts yet. Start one in the Hub's Scripts tab on a PC.";
-  $('docInfo').textContent = ''; $('docBtn').classList.add('hide'); $('secBtn').classList.add('hide');
-  $('doc').innerHTML = '<p style="text-align:center"><button class="go" id="retryList">Try again</button></p>';
-  $('retryList').onclick = async () => { $('docKind').textContent = 'Loading...'; try { await loadDocList(); } catch (e) { listErr = e.message; } showTab('scripts'); };
-}
-$('docBtn').addEventListener('click', () => { renderDocList(); $('docSheet').classList.remove('hide'); if (!isLore()) loadDocList().catch(() => {}); });
+$('docBtn').addEventListener('click', () => { renderDocList(); $('docSheet').classList.remove('hide'); });
 $('docClose').addEventListener('click', () => $('docSheet').classList.add('hide'));
 $('docSheet').addEventListener('click', e => {
   if (e.target === $('docSheet')) return $('docSheet').classList.add('hide');
   const b = e.target.closest('[data-p]'); if (!b) return;
   $('docSheet').classList.add('hide');
   const i = DOCS.findIndex(d => d[1] === b.dataset.p); if (i < 0) return;
-  docIdx = i; store.set(isLore() ? 'mw.lorePath' : 'mw.docPath', DOCS[i][1]); docSha = ''; window.scrollTo(0, 0); loadDoc();
+  docIdx = i; store.set('mw.lorePath', DOCS[i][1]); docSha = ''; window.scrollTo(0, 0); loadDoc();
 });
 
 async function fetchDoc(path) {
@@ -347,8 +301,8 @@ async function fetchDoc(path) {
 async function loadDoc() {
   if (docIdx >= DOCS.length) docIdx = 0;
   $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
-  $('docKind').className = 'kind ' + (isLore() ? 'l' : 's');
-  $('docKind').textContent = isLore() ? 'Lore: the final copy. Read only on phones.' : 'Script: your plans. Tap Edit on any section to change it.';
+  $('docKind').className = 'kind l';
+  $('docKind').textContent = 'Lore: the final copy. Read only on phones.';
   if (!docSha) { $('doc').innerHTML = ''; $('docInfo').textContent = 'Loading ' + DOCS[docIdx][0] + '...'; }
   const want = docIdx;
   try {
@@ -424,16 +378,13 @@ function mdBlock(lines) {
 }
 function renderDoc() {
   const d = splitDoc(docText); docLines = d.lines; sections = d.secs;
-  const edit = !isLore();
   $('doc').innerHTML = sections.map((s, i) => {
     const body = mdBlock(docLines.slice(s.level ? s.start + 1 : s.start, s.end));
-    if (!s.level) return body + (body && edit ? '<div class="intro-ed"><button class="ed" data-s="0">Edit</button></div>' : '');
-    return '<h' + s.level + ' id="s' + i + '"><span>' + inline(docLines[s.start].replace(/^#+\s+/, '')) + '</span>' +
-      (edit ? '<button class="ed" data-s="' + i + '" aria-label="Edit this section">Edit</button>' : '') + '</h' + s.level + '>' + body;
-  }).join('') + (edit ? '<p style="text-align:center;margin-top:40px"><button class="ed" data-s="end">+ Add a section at the end</button></p>' : '');
+    if (!s.level) return body;
+    return '<h' + s.level + ' id="s' + i + '"><span>' + inline(docLines[s.start].replace(/^#+\s+/, '')) + '</span></h' + s.level + '>' + body;
+  }).join('');
   $('secList').innerHTML = sections.map((s, i) => s.level ? '<button class="l' + Math.max(2, s.level) + '" data-s="' + i + '">' + esc(s.title) + '</button>' : '').join('');
 }
-$('doc').addEventListener('click', e => { const b = e.target.closest('.ed'); if (b) openEditor(b.dataset.s); });
 $('secBtn').addEventListener('click', () => $('secSheet').classList.remove('hide'));
 $('secClose').addEventListener('click', () => $('secSheet').classList.add('hide'));
 $('secSheet').addEventListener('click', e => {
@@ -443,20 +394,138 @@ $('secSheet').addEventListener('click', e => {
   const h = $('s' + b.dataset.s); if (h) window.scrollTo({top: h.getBoundingClientRect().top + scrollY - $('hdr').offsetHeight - 8});
 });
 
-/* ---------- editing one section ---------- */
-const draftKey = () => 'mw.draft.' + editing.doc[1] + '#' + (editing.isNew ? '+end' : editing.original.split(/\r?\n/)[0]);
-function openEditor(which) {
-  const isNew = which === 'end';
-  const s = isNew ? null : sections[+which];
-  const original = isNew ? '' : docLines.slice(s.start, s.end).join('\n').replace(/\s+$/, '');
-  editing = {isNew, original, doc: DOCS[docIdx]};
-  $('edTitle').textContent = isNew ? 'New section' : (s.level ? s.title : 'Opening');
+/* ---------- scripts: groups of ideas ---------- */
+// Docs/Scripts/<group>/<NN> <title>.md: one small file per idea, so two people writing different ideas never clash.
+// Groups: Surface and Level 1-10 are always there (named from Docs/Mine_Levels.md); any other folder is a group the
+// team made. The idea's title is its first "# " line; the file name follows it. Cut ideas go to Docs/Scripts/_Cut.
+// The Hub's Scripts tab reads and writes the same files (Launcher/HubScripts.cs).
+const SCRIPTS = 'Docs/Scripts', FIXED = ['Surface'].concat(Array.from({length: 10}, (_, i) => 'Level ' + (i + 1)));
+let ideas = [], madeGroups = [], levelNames = {}, scrErr = '', scrView = {g: null, p: null}, ideaSha = '', ideaText = '', cutArmed = 0;
+try { scrView = Object.assign(scrView, JSON.parse(store.get('mw.scr') || '{}')); } catch (e) {}
+const enc = p => p.split('/').map(encodeURIComponent).join('/');
+const safeName = t => t.replace(/:/g, ' -').replace(/[\u2014\u2013]/g, '-').replace(/[`*_]/g, '').replace(/[\\/?"<>|]/g, '-').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 60).trim();
+const ideaTitle = file => file.replace(/\.md$/i, '').replace(/^\d+\s+/, '');
+const ideaNum = file => +((/^(\d+)\s/.exec(file) || [0, 0])[1]);
+const groupLabel = g => g === '' ? 'Not in a group' : levelNames[g] || g;
+function groupsInOrder() {
+  const have = new Set(ideas.map(i => i.group));
+  const extra = [...new Set([...have, ...madeGroups])].filter(g => g !== '' && !FIXED.includes(g)).sort((a, b) => a.localeCompare(b));
+  return FIXED.concat(extra, have.has('') ? [''] : []);
+}
+const ideasIn = g => ideas.filter(i => i.group === g).sort((a, b) => a.file.localeCompare(b.file, undefined, {numeric: true}));
+async function loadIdeas() {
+  const docs = await gh(repo('/contents/Docs?ref=' + BRANCH));
+  const dir = docs.find(f => f.name === 'Scripts' && f.type === 'dir');
+  const tree = dir ? (await gh(repo('/git/trees/' + dir.sha + '?recursive=1'))).tree : [];
+  ideas = tree.filter(t => t.type === 'blob' && /\.md$/i.test(t.path) && !t.path.startsWith('_'))
+    .map(t => { const parts = t.path.split('/'); return parts.length > 2 ? null : {group: parts.length === 2 ? parts[0] : '', file: parts[parts.length - 1], path: SCRIPTS + '/' + t.path, sha: t.sha}; })
+    .filter(Boolean);
+  try {
+    const ml = b64dec((await gh(repo('/contents/Docs/Mine_Levels.md?ref=' + BRANCH))).content);
+    for (const m of ml.matchAll(/^##\s+(Level (\d+))\s*:\s*(.+)$/gm)) levelNames['Level ' + m[2]] = 'Level ' + m[2] + ': ' + m[3].replace(/[*_`]/g, '').trim();
+  } catch (e) {}
+  scrErr = '';
+}
+function saveView() { store.set('mw.scr', JSON.stringify(scrView)); }
+async function showScripts(reload) {
+  if (reload || !ideas.length && !scrErr) {
+    $('scr').innerHTML = '<p class="note">Loading the scripts...</p>';
+    try { await loadIdeas(); } catch (e) { scrErr = e.message; }
+  }
+  if (scrErr) {
+    $('scr').innerHTML = '<p class="kind l err">Couldn\'t load the scripts: ' + esc(scrErr) + '</p><p style="text-align:center"><button class="go" data-act="reload">Try again</button></p>';
+    return;
+  }
+  const idea = scrView.p && ideas.find(i => i.path === scrView.p);
+  if (idea) return showIdea(idea);
+  if (scrView.g != null && (groupsInOrder().includes(scrView.g))) return showGroup(scrView.g);
+  scrView = {g: null, p: null}; saveView();
+  const groups = groupsInOrder();
+  $('scr').innerHTML = '<div class="crumb"><b>Scripts</b><button class="ghost" data-act="reload">Refresh</button></div>' +
+    '<p class="kind s">Your plans. Pick a place, then an idea. Every idea can be opened and edited on its own.</p>' +
+    '<div class="groups">' + groups.map(g => { const n = ideasIn(g).length;
+      return '<button class="grp" data-g="' + esc(g) + '"><span>' + esc(groupLabel(g)) + '</span><small>' + (n ? n + (n === 1 ? ' idea' : ' ideas') : 'nothing yet') + '</small></button>'; }).join('') + '</div>' +
+    '<form class="newgrp" id="newGrp"><input id="newGrpName" placeholder="A new group (like Company store)"><button class="go">Add group</button></form>';
+}
+function showGroup(g) {
+  scrView = {g, p: null}; saveView();
+  const list = ideasIn(g);
+  $('scr').innerHTML = '<div class="crumb"><button class="ghost" data-act="home">‹ Scripts</button></div>' +
+    '<h2 class="gtitle">' + esc(groupLabel(g)) + '</h2>' +
+    (list.length ? '<div class="ideas">' + list.map(i => '<button class="idea" data-p="' + esc(i.path) + '">' + esc(ideaTitle(i.file)) + '</button>').join('') + '</div>'
+                 : '<p class="note">No ideas here yet.</p>') +
+    '<p style="padding:8px 12px"><button class="go" style="width:100%" data-act="new">+ New idea</button></p>';
+  window.scrollTo(0, 0);
+}
+async function showIdea(idea) {
+  scrView = {g: idea.group, p: idea.path}; saveView();
+  $('scr').innerHTML = '<div class="crumb"><button class="ghost" data-act="group">‹ ' + esc(groupLabel(idea.group)) + '</button></div><p class="note">Loading...</p>';
+  window.scrollTo(0, 0);
+  try {
+    const f = await gh(repo('/contents/' + enc(idea.path) + '?ref=' + BRANCH));
+    if (scrView.p !== idea.path) return;
+    ideaText = b64dec(f.content); ideaSha = f.sha; idea.sha = f.sha;
+    const lines = ideaText.split(/\r?\n/), head = lines[0].startsWith('# ') ? lines.shift().slice(2) : ideaTitle(idea.file);
+    $('scr').innerHTML = '<div class="crumb"><button class="ghost" data-act="group">‹ ' + esc(groupLabel(idea.group)) + '</button></div>' +
+      '<article class="doc"><h1><span>' + inline(head) + '</span></h1>' + mdBlock(lines) + '</article>' +
+      '<div class="ideabar"><button class="go" data-act="edit">Edit this idea</button><button class="ghost" data-act="cut" id="cutBtn">Cut</button></div>' +
+      '<p class="note" id="ideaInfo">' + esc(idea.path) + '</p>';
+    try {
+      const c = (await gh(repo('/commits?path=' + encodeURIComponent(idea.path) + '&sha=' + BRANCH + '&per_page=1')))[0];
+      if (c && scrView.p === idea.path) $('ideaInfo').textContent = 'Last changed ' + ago(new Date(c.commit.committer.date)) + ' by ' + nameOf(c.author ? c.author.login : c.commit.author.name);
+    } catch (e) {}
+  } catch (e) {
+    if (e.status === 404) { scrView.p = null; return showScripts(true); }   // moved or cut by someone else
+    $('scr').insertAdjacentHTML('beforeend', '<p class="note err">Couldn\'t load it: ' + esc(e.message) + '</p>');
+  }
+}
+$('scr').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.g != null) return showGroup(b.dataset.g);
+  if (b.dataset.p) { const i = ideas.find(x => x.path === b.dataset.p); if (i) showIdea(i); return; }
+  const act = b.dataset.act;
+  if (act === 'reload') return showScripts(true);
+  if (act === 'home') { scrView = {g: null, p: null}; saveView(); return showScripts(false); }
+  if (act === 'group') return showGroup(scrView.g);
+  if (act === 'new') return openIdeaEditor(null, scrView.g);
+  if (act === 'edit') { const i = ideas.find(x => x.path === scrView.p); if (i) openIdeaEditor(i, i.group); return; }
+  if (act === 'cut') {
+    if (Date.now() - cutArmed > 4000) { cutArmed = Date.now(); b.textContent = 'Tap again to cut it'; b.classList.add('err'); return; }
+    const i = ideas.find(x => x.path === scrView.p); if (!i) return;
+    b.disabled = true; b.textContent = 'Cutting...';
+    try { await cutIdea(i); showGroup(i.group); }
+    catch (err) { b.disabled = false; b.textContent = 'Cut'; $('ideaInfo').innerHTML = '<span class="err">Not cut: ' + esc(err.message) + '</span>'; }
+  }
+});
+$('scr').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = safeName($('newGrpName').value).replace(/^[_.]+/, '');
+  if (!name) return;
+  const same = groupsInOrder().find(g => g.toLowerCase() === name.toLowerCase());
+  if (!same) madeGroups.push(name);
+  showGroup(same || name);
+});
+async function cutIdea(i) {
+  const f = await gh(repo('/contents/' + enc(i.path) + '?ref=' + BRANCH));
+  let to = SCRIPTS + '/_Cut/' + (i.group ? i.group + '/' : '') + i.file;
+  try { await gh(repo('/contents/' + enc(to)), {method: 'PUT', body: {message: 'Scripts: cut "' + ideaTitle(i.file) + '" (from phone)', content: f.content.replace(/\s/g, ''), branch: BRANCH}}); }
+  catch (e) { if (e.status !== 422) throw e; to = to.replace(/\.md$/i, ' ' + Date.now() + '.md'); await gh(repo('/contents/' + enc(to)), {method: 'PUT', body: {message: 'Scripts: cut "' + ideaTitle(i.file) + '" (from phone)', content: f.content.replace(/\s/g, ''), branch: BRANCH}}); }
+  await gh(repo('/contents/' + enc(i.path)), {method: 'DELETE', body: {message: 'Scripts: cut "' + ideaTitle(i.file) + '" (from phone)', sha: f.sha, branch: BRANCH}});
+  ideas = ideas.filter(x => x !== i);
+}
+
+/* ---------- the editor (one whole idea) ---------- */
+const draftKey = () => 'mw.draft.' + (editing.idea ? editing.idea.path : 'new:' + editing.group);
+function openIdeaEditor(idea, group) {
+  editing = {idea, group, sha: idea ? ideaSha : '', original: idea ? ideaText.replace(/\s+$/, '') : ''};
+  $('edTitle').textContent = idea ? ideaTitle(idea.file) : 'New idea in ' + groupLabel(group);
   const draft = store.get(draftKey());
-  $('edText').value = draft != null ? draft : (isNew ? '## ' : original);
-  $('edMsg').textContent = draft != null ? 'Picked up your unsaved draft from last time.' : 'Markdown: ## heading, **bold**, _italic_, - list. Add a new section by typing a new ## heading.';
+  $('edText').value = draft != null ? draft : (idea ? editing.original : '# ');
+  $('edMsg').textContent = draft != null ? 'Picked up your unsaved draft from last time.' : 'The first line (# ...) is the idea\'s name. Markdown: **bold**, _italic_, - list.';
   $('edMsg').className = 'msg';
   $('editor').classList.remove('hide'); document.body.style.overflow = 'hidden';
-  $('edText').focus(); $('edText').setSelectionRange(0, 0); $('edText').scrollTop = 0;
+  $('edText').focus();
+  if (idea) { $('edText').setSelectionRange(0, 0); $('edText').scrollTop = 0; } else $('edText').setSelectionRange(2, 2);
 }
 function closeEditor() { $('editor').classList.add('hide'); document.body.style.overflow = ''; editing = null; }
 $('edText').addEventListener('input', () => { if (editing) store.set(draftKey(), $('edText').value); });
@@ -468,48 +537,53 @@ $('edCancel').addEventListener('click', () => {
   if (editing) store.set(draftKey(), null);
   delete $('edCancel').dataset.sure; closeEditor();
 });
-
-// Put the new text in place of the section's old text inside the doc as it is on GitHub right now.
-function applyEdit(full, ed, newText) {
-  const d = splitDoc(full), nl = d.nl, body = newText.replace(/\s+$/, '').split(/\r?\n/).join(nl);
-  if (ed.isNew) return full.replace(/\s+$/, '') + nl + nl + body + nl;
-  // Match whole lines only (so "## Cast" never matches inside "### Cast"), and only if it's there exactly once.
-  const norm = full.split(/\r?\n/).join('\n'), pad = '\n' + norm + '\n', key = '\n' + ed.original + '\n';
-  const hit = pad.indexOf(key);
-  if (hit < 0 || pad.indexOf(key, hit + 1) >= 0) return null;   // someone else changed this section
-  const at = hit, after = norm.slice(at + ed.original.length);
-  const out = norm.slice(0, at) + newText.replace(/\s+$/, '') + (body && after && !after.startsWith('\n') ? '\n' : '') + after;
-  return out.split('\n').join(nl);
-}
 $('edSave').addEventListener('click', async () => {
   if (!editing) return;
-  const text = $('edText').value, ed = editing;
-  if (text.replace(/\s+$/, '') === ed.original) return closeEditor();
-  $('edSave').disabled = true; $('edMsg').className = 'msg'; $('edMsg').textContent = 'Saving to GitHub...';
-  const what = ed.isNew ? (text.split('\n')[0].replace(/^#+\s*/, '') || 'new section') : $('edTitle').textContent;
+  const ed = editing, text = $('edText').value.replace(/\s+$/, '');
+  if (text === ed.original) return closeEditor();
+  const first = text.split(/\r?\n/)[0], title = first.startsWith('# ') ? first.slice(2).trim() : '';
+  const msg = (t, err) => { $('edMsg').textContent = t; $('edMsg').className = err ? 'msg err' : 'msg'; };
+  if (!title || !safeName(title)) return msg('Give it a name on the first line, like: # Earl\'s lost lunch pail', true);
+  $('edSave').disabled = true; msg('Saving to GitHub...');
   try {
-    for (let tries = 0; ; tries++) {
-      const cur = await fetchDoc(ed.doc[1]);
-      const next = applyEdit(cur.text, ed, text);
-      if (next == null) {
-        // Someone changed this section while you wrote. Show their version under yours and save over theirs next time.
-        const d = splitDoc(cur.text), head = ed.original.split(/\r?\n/)[0];
-        const same = ed.isNew ? [] : d.secs.filter(s => (s.level ? d.lines[s.start] : d.lines[0]) === head && (s.level || !ed.original.startsWith('#')));
-        if (same.length !== 1) throw Object.assign(new Error('Someone else changed or renamed this section while you wrote. Copy your text before you leave this screen.'), {keep: true});
-        const theirs = d.lines.slice(same[0].start, same[0].end).join('\n').replace(/\s+$/, '');
-        ed.original = theirs;
-        $('edText').value = text.replace(/\s+$/, '') + '\n\n======== THEIR NEWER VERSION (merge, then delete this line and what you don\'t need) ========\n\n' + theirs;
-        store.set(draftKey(), $('edText').value);
-        throw Object.assign(new Error('Someone else changed this section while you wrote. Their version is now below yours: merge the two, then Save.'), {keep: true});
+    const dir = SCRIPTS + '/' + (ed.group ? ed.group + '/' : '');
+    if (!ed.idea) {
+      // New: the next number in its group, so it goes at the end of the list.
+      let n = Math.max(0, ...ideasIn(ed.group).map(i => ideaNum(i.file))) + 1;
+      for (;; n++) {
+        const file = String(n).padStart(2, '0') + ' ' + safeName(title) + '.md';
+        try {
+          const r = await gh(repo('/contents/' + enc(dir + file)), {method: 'PUT', body: {message: 'Scripts: new idea "' + title + '" in ' + groupLabel(ed.group) + ' (from phone)', content: b64enc(text + '\n'), branch: BRANCH}});
+          const made = {group: ed.group, file, path: dir + file, sha: r.content.sha};
+          ideas.push(made); madeGroups = madeGroups.filter(g => g !== ed.group);
+          store.set(draftKey(), null); closeEditor(); showIdea(made); return;
+        } catch (e) { if (e.status !== 422 || n > 999) throw e; }   // that name is taken: next number
       }
-      try {
-        await gh(repo('/contents/' + ed.doc[1]), {method: 'PUT', body: {message: ed.doc[0] + ': ' + what + ' (from phone)', content: b64enc(next), sha: cur.sha, branch: BRANCH}});
-        break;
-      } catch (e) { if ((e.status === 409 || e.status === 422) && tries < 2) continue; throw e; }
     }
-    store.set(draftKey(), null); closeEditor(); docSha = ''; await loadDoc();
+    const i = ed.idea, nl = ed.original.includes('\r\n') ? '\r\n' : '\n', body = text.split(/\r?\n/).join(nl) + nl;
+    const cur = await gh(repo('/contents/' + enc(i.path) + '?ref=' + BRANCH));
+    if (cur.sha !== ed.sha) {
+      // Someone changed it while you wrote. Show theirs under yours; saving again puts your merged text in.
+      const theirs = b64dec(cur.content).replace(/\s+$/, '');
+      ed.sha = cur.sha; ed.original = theirs;
+      $('edText').value = text + '\n\n======== THEIR NEWER VERSION (merge, then delete this line and what you don\'t need) ========\n\n' + theirs;
+      store.set(draftKey(), $('edText').value);
+      return msg('Someone else changed this idea while you wrote. Their version is now below yours: merge the two, then Save.', true);
+    }
+    const file = String(ideaNum(i.file) || 1).padStart(2, '0') + ' ' + safeName(title) + '.md';
+    const what = 'Scripts: "' + title + '" in ' + groupLabel(i.group) + ' (from phone)';
+    if (file === i.file || ideas.some(x => x !== i && x.path === dir + file)) {
+      const r = await gh(repo('/contents/' + enc(i.path)), {method: 'PUT', body: {message: what, content: b64enc(body), sha: ed.sha, branch: BRANCH}});
+      i.sha = r.content.sha;
+    } else {
+      // Renamed: the file follows the name.
+      const r = await gh(repo('/contents/' + enc(dir + file)), {method: 'PUT', body: {message: what, content: b64enc(body), branch: BRANCH}});
+      await gh(repo('/contents/' + enc(i.path)), {method: 'DELETE', body: {message: what + ', renamed', sha: ed.sha, branch: BRANCH}});
+      i.file = file; i.path = dir + file; i.sha = r.content.sha;
+    }
+    store.set(draftKey(), null); closeEditor(); showIdea(i);
   } catch (e) {
-    $('edMsg').className = 'msg err'; $('edMsg').textContent = e.keep ? e.message : 'Not saved: ' + e.message + ' Your draft is kept on this phone.';
+    msg('Not saved: ' + e.message + ' Your text is kept on this phone.', true);
   } finally { $('edSave').disabled = false; }
 });
 
