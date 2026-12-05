@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a191c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mineworks">
+<title>Mineworks Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Overpass:wght@500;700;800&display=swap">
+<style>
+/* VOICE   the Mineworks Hub in your pocket: warm, quiet, a lamp in a dark drift.
+   IDEA    a miner's notebook read by lantern light; the Hub's own colours.
+   PICTURE the story itself, set large and readable; the doc is the picture.
+   COLOUR  Hub charcoal #1a191c, panel #2e2c30, lantern amber #f09828, bone ink #e8e4da.
+   TYPE    Literata for the story, Overpass for the chrome. */
+:root{--bg:#1a191c;--panel:#2e2c30;--head:#242226;--ink:#e8e4da;--dim:#a29e96;--lamp:#f09828;--good:#84c878;--warn:#ec705c;--quote:#d6c4a0;--line:#3d3a40;
+  --ui:Overpass,system-ui,sans-serif;--read:Literata,Georgia,serif;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--ui);overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel);font-weight:700}
+button.go{background:var(--lamp);color:#1a191c}
+button.ghost{background:none;color:var(--dim)}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+a{color:var(--lamp)}
+input,textarea{width:100%;background:var(--head);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
+.hide{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--head);padding:calc(env(safe-area-inset-top) + 8px) 12px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px;min-height:40px}
+.brand{font-weight:800;letter-spacing:.02em;flex:1}
+.brand b{color:var(--lamp)}
+.who{color:var(--dim);font-size:14px}
+nav{display:flex}
+nav button{flex:1;background:none;border-radius:0;color:var(--dim);border-bottom:3px solid transparent}
+nav button.on{color:var(--lamp);border-color:var(--lamp)}
+main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap}
+.bar .grow{flex:1}
+.seg{display:flex;background:var(--panel);border-radius:10px;padding:3px;gap:3px}
+.seg button{min-height:38px;padding:0 12px;background:none;font-size:15px}
+.seg button.on{background:var(--bg);color:var(--lamp)}
+.note{color:var(--dim);font-size:14px;padding:0 16px}
+.err{color:var(--warn)}
+/* story */
+.doc{font-family:var(--read);font-size:17px;line-height:1.65;padding:4px 18px 40px;max-width:720px;margin:0 auto}
+.doc h1,.doc h2,.doc h3,.doc h4{font-family:var(--ui);line-height:1.15;margin:1.6em 0 .5em;text-wrap:balance;display:flex;gap:8px;align-items:flex-start}
+.doc h1{font-size:30px;color:var(--lamp)}.doc h2{font-size:24px}.doc h3{font-size:19px}.doc h4{font-size:17px}
+.doc h1 span,.doc h2 span,.doc h3 span,.doc h4 span{flex:1}
+.ed{flex:none;min-height:36px;min-width:44px;padding:0 10px;font-size:13px;background:var(--panel);color:var(--lamp);font-family:var(--ui)}
+.doc strong{color:#faf6ec}
+.doc blockquote{margin:1em 0;padding:4px 14px;border-left:3px solid var(--lamp);color:var(--quote);background:#222024;border-radius:0 8px 8px 0}
+.doc code{font-size:.85em;background:var(--panel);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.doc hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+.doc ul,.doc ol{padding-left:1.3em}
+.doc li{margin:.25em 0}
+.tbl{overflow-x:auto;margin:1em -18px;padding:0 18px}
+.doc table{border-collapse:collapse;font-size:15px;line-height:1.45;min-width:100%}
+.doc th,.doc td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+.doc th{font-family:var(--ui);color:var(--dim);font-size:13px}
+.doc td:first-child{min-width:7em}
+.intro-ed{display:flex;justify-content:flex-end;margin-top:8px}
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(10,9,11,.7);display:flex;align-items:flex-end}
+.sheet>div{background:var(--head);width:100%;max-height:88vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
+.sheet h3{margin:4px 4px 10px;font-size:18px}
+.list{overflow-y:auto;flex:1}
+.list button{display:block;width:100%;text-align:left;background:none;font-weight:500;border-radius:8px;padding:8px 10px;min-height:44px}
+.list button.l3{padding-left:28px;color:var(--dim)}
+.list button.on{color:var(--lamp)}
+.list .num{display:inline-block;width:2em;color:var(--dim)}
+.list .cap{padding:14px 10px 4px;color:var(--dim);font-size:13px;font-weight:700}
+.list .none{padding:8px 10px;color:var(--dim);opacity:.7}
+.list button:active{background:var(--panel)}
+.editor{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 10px)}
+.editor .top{gap:8px}
+.editor .ttl{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.editor textarea{flex:1;resize:none;font-family:var(--read);line-height:1.55;margin:8px 0}
+.editor .msg{font-size:14px;color:var(--dim);min-height:1.4em}
+/* chat */
+.chat{padding:8px 14px 96px}
+.m{display:flex;gap:10px;margin-top:14px}
+.m img,.av{width:36px;height:36px;border-radius:50%;flex:none;background:var(--panel)}
+.av{display:grid;place-items:center;font-weight:800;color:var(--lamp)}
+.m .n{font-weight:800}.m.me .n{color:var(--lamp)}
+.m .t{color:var(--dim);font-size:13px;margin-left:6px;font-weight:500}
+.m .b{white-space:pre-wrap;overflow-wrap:anywhere}
+.cont{margin:2px 0 0 46px;white-space:pre-wrap;overflow-wrap:anywhere}
+.send{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:var(--head);border-top:1px solid var(--line)}
+.send textarea{min-height:44px;max-height:140px;resize:none;padding:10px 12px}
+/* tasks */
+.tasks{padding:0 12px}
+.tasks h4{margin:18px 4px 6px;color:var(--dim);font-size:14px}
+.task{display:block;background:var(--panel);border-radius:10px;padding:10px 12px;margin:6px 0;color:var(--ink);text-decoration:none}
+.task small{display:block;color:var(--dim);font-size:13px}
+.task.done{opacity:.6}
+/* sign in */
+.signin{max-width:520px;margin:0 auto;padding:24px 18px}
+.signin h1{font-size:34px;line-height:1.05;margin:12px 0 8px}
+.signin h1 b{color:var(--lamp)}
+.signin ol{padding-left:1.2em}.signin li{margin:.5em 0}
+.lamp{width:88px;height:88px;display:block}
+@media (prefers-reduced-motion:no-preference){.lamp .glow{animation:fl 3s ease-in-out infinite}@keyframes fl{50%{opacity:.7}}}
+</style>
+</head>
+<body>
+<header id="hdr" class="hide">
+  <div class="top"><div class="brand"><b>Mineworks</b> Hub</div><span class="who" id="who"></span><button class="ghost" id="outBtn" style="padding:0 6px">Sign out</button></div>
+  <nav><button data-tab="story" class="on">Story</button><button data-tab="chat">Messages</button><button data-tab="tasks">Tasks</button></nav>
+</header>
+
+<section id="signin" class="signin hide">
+  <svg class="lamp" viewBox="0 0 88 88" aria-hidden="true"><circle class="glow" cx="44" cy="50" r="30" fill="#f09828" opacity=".25"/><path d="M34 22h20l4 10H30z" fill="#5a5660"/><rect x="31" y="32" width="26" height="34" rx="4" fill="#f9c46b"/><rect x="28" y="66" width="32" height="6" rx="2" fill="#5a5660"/><path d="M36 22c0-10 16-10 16 0" stroke="#5a5660" stroke-width="3" fill="none"/></svg>
+  <h1>The <b>Mineworks</b> Hub, on your phone</h1>
+  <p>Read and write the story, chat with the crew, and see the tasks, wherever you are.</p>
+  <ol>
+    <li>On your PC, open the <b>Mineworks Hub</b> and click <b>Phone</b> (top right).</li>
+    <li>Point your phone's camera at the code and tap the link. That's it: you're signed in as you.</li>
+    <li>Then use your browser's <b>Add to Home Screen</b> and it opens like an app.</li>
+  </ol>
+  <p id="signMsg" class="note" style="padding:0"></p>
+  <details style="margin-top:28px;color:var(--dim)"><summary style="cursor:pointer;min-height:44px">No PC handy? Sign in with a GitHub key instead</summary>
+    <p><a id="tokLink" target="_blank" rel="noopener">Make a GitHub key</a> (leave <b>repo</b> ticked, press <b>Generate token</b>), copy it and paste it here.</p>
+    <form id="signForm"><input id="tokIn" type="password" autocomplete="off" placeholder="Paste your GitHub key"><p><button class="go" style="width:100%">Sign in</button></p></form>
+  </details>
+</section>
+
+<main id="app" class="hide">
+  <div id="tab-story">
+    <div class="bar"><button id="docBtn" class="grow" style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></button><button id="secBtn">Sections</button></div>
+    <p class="note" id="docInfo"></p>
+    <article class="doc" id="doc"></article>
+  </div>
+  <div id="tab-chat" class="hide">
+    <div class="chat" id="chat"></div>
+    <form class="send" id="sendForm"><textarea id="sendIn" rows="1" placeholder="Message the crew"></textarea><button class="go" id="sendBtn">Send</button></form>
+  </div>
+  <div id="tab-tasks" class="hide">
+    <form class="bar" id="ideaForm"><input id="ideaIn" class="grow" placeholder="Suggest an idea" style="flex:1"><button class="go">Add</button></form>
+    <p class="note" id="taskInfo"></p>
+    <div class="tasks" id="tasks"></div>
+  </div>
+</main>
+
+<div class="sheet hide" id="docSheet"><div><h3>Read</h3><div class="list" id="docList"></div><button id="docClose">Close</button></div></div>
+
+<div class="sheet hide" id="secSheet"><div><h3>Sections</h3><div class="list" id="secList"></div><button id="secClose">Close</button></div></div>
+
+<div class="editor hide" id="editor">
+  <div class="top"><button class="ghost" id="edCancel">Cancel</button><span class="ttl" id="edTitle"></span><button class="go" id="edSave">Save</button></div>
+  <textarea id="edText" spellcheck="true" autocapitalize="sentences"></textarea>
+  <div class="msg" id="edMsg">Markdown: ## heading, **bold**, _italic_, - list. Add a new section by typing a new ## heading.</div>
+</div>
+
+<script>
+{
+const BRANCH = 'main', PROFILES = 'hub-profiles', LORE = ['Lore Bible', 'Docs/Lore.md'];
+const $ = id => document.getElementById(id);
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+// The Hub's Phone code opens this page as ...#k=<the Hub's GitHub sign-in>&r=<owner>/<repo>. Keep them, then wipe the address.
+{
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('k')) { store.set('mw.token', h.get('k')); if (/^[\w.-]+\/[\w.-]+$/.test(h.get('r') || '')) store.set('mw.repo', h.get('r')); }
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+const [OWNER, REPO] = (store.get('mw.repo') || 'Jebadiah04/minehorror').split('/');
+let DOCS = [LORE], events = [];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token = store.get('mw.token'), me = '', docIdx = 0, tab = 'story';
+let docText = '', docSha = '', docLines = [], sections = [], editing = null, chatIssue = 0, chatTimer = 0, lastChatId = 0;
+const names = {}, photos = {};
+
+$('tokLink').href = 'https://github.com/settings/tokens/new?scopes=repo&description=' + encodeURIComponent('Mineworks Hub on my phone');
+
+async function gh(path, opt = {}) {
+  const r = await fetch('https://api.github.com' + path, {method: opt.method || 'GET', cache: 'no-store',
+    headers: Object.assign({Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json'}, opt.body ? {'Content-Type': 'application/json'} : {}),
+    body: opt.body ? JSON.stringify(opt.body) : undefined});
+  const text = await r.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
+  if (!r.ok) { const e = new Error((data && data.message) || ('GitHub said ' + r.status)); e.status = r.status; throw e; }
+  return data;
+}
+const repo = p => '/repos/' + OWNER + '/' + REPO + p;
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+function b64enc(str) { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function ago(d) { const s = (Date.now() - d) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; const n = Math.floor(s / 86400); return n === 1 ? 'yesterday' : n + ' days ago'; }
+
+/* ---------- sign in ---------- */
+async function start() {
+  if (!token) return showSignIn('');
+  try {
+    const u = await gh('/user'); me = u.login;
+    await gh(repo(''));
+  } catch (e) {
+    if (e.status === 401 || e.status === 404) { token = null; store.set('mw.token', null); }
+    return showSignIn(e.status === 401 ? 'That sign-in has run out. Scan the Phone code in the Hub again.' : e.status === 404 ? 'This sign-in can\'t see the game\'s repo. Scan the Phone code in the Hub again.' : 'Couldn\'t reach GitHub: ' + e.message + ' Check your signal and reload.');
+  }
+  $('signin').classList.add('hide'); $('hdr').classList.remove('hide'); $('app').classList.remove('hide');
+  $('who').textContent = me;
+  loadProfiles();
+  try { await loadDocList(); } catch (e) {}
+  showTab(store.get('mw.tab') || 'story');
+}
+function showSignIn(msg) { $('hdr').classList.add('hide'); $('app').classList.add('hide'); $('signin').classList.remove('hide'); $('signMsg').textContent = msg; $('signMsg').className = /^Signed out/.test(msg) || !msg ? 'note' : 'note err'; }
+$('signForm').addEventListener('submit', e => { e.preventDefault(); const t = $('tokIn').value.trim(); if (!t) return; token = t; store.set('mw.token', t); $('tokIn').value = ''; $('signMsg').textContent = 'Checking...'; start(); });
+$('outBtn').addEventListener('click', () => { token = null; store.set('mw.token', null); clearInterval(chatTimer); showSignIn('Signed out. Your sign-in is gone from this phone.'); });
+
+/* ---------- tabs ---------- */
+function showTab(t) {
+  tab = t; store.set('mw.tab', t);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  ['story', 'chat', 'tasks'].forEach(n => $('tab-' + n).classList.toggle('hide', n !== t));
+  clearInterval(chatTimer);
+  if (t === 'story') loadDoc();
+  if (t === 'chat') { loadChat(true); chatTimer = setInterval(() => { if (!document.hidden) loadChat(false); }, 20000); }
+  if (t === 'tasks') loadTasks();
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'chat' && token) loadChat(false); });
+
+/* ---------- people ---------- */
+async function loadProfiles() {
+  try {
+    const files = await gh(repo('/contents/profiles?ref=' + PROFILES));
+    await Promise.all(files.map(async f => {
+      const login = f.name.replace(/\.(json|jpg)$/i, '');
+      try {
+        const full = await gh(repo('/contents/profiles/' + encodeURIComponent(f.name) + '?ref=' + PROFILES));
+        if (/\.json$/i.test(f.name)) names[login] = JSON.parse(b64dec(full.content)).name || '';
+        else photos[login] = 'data:image/jpeg;base64,' + full.content.replace(/\s/g, '');
+      } catch (e) {}
+    }));
+    $('who').textContent = nameOf(me);
+    if (tab === 'chat') renderChat(true);
+  } catch (e) {}
+}
+const nameOf = l => names[l] || l;
+function avatar(l) {
+  const src = photos[l] || 'https://avatars.githubusercontent.com/' + encodeURIComponent(l) + '?s=96';
+  return '<img alt="" src="' + esc(src) + '" onerror="this.outerHTML=\'<span class=av>' + esc(nameOf(l)[0] || '?').toUpperCase() + '</span>\'">';
+}
+
+/* ---------- story ---------- */
+// The scripts, in story order: the table in Docs/Story_Order.md (the Hub's Scripts tab keeps it), plus any script
+// in Docs/Scripts nobody has placed yet. No order file yet: the Docs/*_Script.md files.
+const tcells = row => { const out = []; let cur = ''; const r = row.trim().replace(/^\|/, '');
+  for (let i = 0; i < r.length; i++) { if (r[i] === '\\' && r[i + 1] === '|') { cur += '|'; i++; } else if (r[i] === '|') { out.push(cur.trim()); cur = ''; } else cur += r[i]; }
+  if (cur.trim()) out.push(cur.trim()); return out; };
+const unlink = c => { const m = /\]\(\s*<?([^)>]+)>?\s*\)/.exec(c); let p = (m ? m[1] : c).trim().replace(/^`|`$/g, '').replace(/\\/g, '/'); return p.replace(/^Docs\//i, ''); };
+const tidy = f => f.replace(/^.*\//, '').replace(/\.md$/i, '').replace(/_/g, ' ');
+async function loadDocList() {
+  const list = []; let haveOrder = false;
+  try {
+    const f = await gh(repo('/contents/Docs/Story_Order.md?ref=' + BRANCH)); haveOrder = true;
+    for (const raw of b64dec(f.content).split(/\r?\n/)) {
+      const t = raw.trim(); if (!t.startsWith('|')) continue;
+      const c = tcells(t); if (c.length < 2 || c[0] === '#' || c[0].startsWith('-')) continue;
+      const script = c.length > 2 ? unlink(c[2]) : '';
+      if (c[1] || script) list.push({title: c[1].replace(/[*_`]/g, '') || tidy(script), path: script ? 'Docs/' + script : ''});
+    }
+  } catch (e) { if (e.status !== 404) throw e; }
+  const known = new Set(list.map(e => e.path.toLowerCase())), extra = [];
+  const ls = async dir => { try { return (await gh(repo('/contents/' + dir + '?ref=' + BRANCH))).filter(f => f.type === 'file' && /\.md$/i.test(f.name)); } catch (e) { if (e.status === 404) return []; throw e; } };
+  if (!haveOrder) extra.push(...(await ls('Docs')).filter(f => /_Script\.md$/i.test(f.name)).map(f => f.path));
+  extra.push(...(await ls('Docs/Scripts')).map(f => f.path));
+  for (const pth of extra) if (!known.has(pth.toLowerCase())) { known.add(pth.toLowerCase()); list.push({title: tidy(pth), path: pth}); }
+  events = list;
+  DOCS = [LORE].concat(list.filter(e => e.path).map(e => [e.title, e.path]));
+  const want = store.get('mw.docPath'), i = DOCS.findIndex(d => d[1] === want);
+  if (i >= 0) docIdx = i; else if (docIdx >= DOCS.length) docIdx = 0;
+  renderDocList();
+}
+function renderDocList() {
+  let n = 0;
+  $('docList').innerHTML = '<button data-p="' + esc(LORE[1]) + '"' + (DOCS[docIdx][1] === LORE[1] ? ' class="on"' : '') + '>' + esc(LORE[0]) + '</button>' +
+    '<div class="cap">Scripts, in story order</div>' +
+    (events.length ? events.map(e => { n++;
+      const num = '<span class="num">' + n + '.</span>';
+      return e.path ? '<button data-p="' + esc(e.path) + '"' + (DOCS[docIdx][1] === e.path ? ' class="on"' : '') + '>' + num + esc(e.title) + '</button>'
+                    : '<div class="none">' + num + esc(e.title) + ' (no script yet)</div>'; }).join('') : '<div class="none">No scripts yet.</div>');
+  $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
+}
+$('docBtn').addEventListener('click', () => { renderDocList(); $('docSheet').classList.remove('hide'); loadDocList().catch(() => {}); });
+$('docClose').addEventListener('click', () => $('docSheet').classList.add('hide'));
+$('docSheet').addEventListener('click', e => {
+  if (e.target === $('docSheet')) return $('docSheet').classList.add('hide');
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  $('docSheet').classList.add('hide');
+  const i = DOCS.findIndex(d => d[1] === b.dataset.p); if (i < 0) return;
+  docIdx = i; store.set('mw.docPath', DOCS[i][1]); docSha = ''; window.scrollTo(0, 0); loadDoc();
+});
+
+async function fetchDoc(path) {
+  const f = await gh(repo('/contents/' + (path || DOCS[docIdx][1]) + '?ref=' + BRANCH));
+  return {text: b64dec(f.content), sha: f.sha};
+}
+async function loadDoc() {
+  if (docIdx >= DOCS.length) docIdx = 0;
+  $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
+  if (!docSha) { $('doc').innerHTML = ''; $('docInfo').textContent = 'Loading ' + DOCS[docIdx][0] + '...'; }
+  const want = docIdx;
+  try {
+    const f = await fetchDoc(); if (want !== docIdx) return;
+    const changed = f.sha !== docSha;
+    docText = f.text; docSha = f.sha;
+    if (changed) renderDoc();
+    $('docInfo').textContent = DOCS[docIdx][1];
+    lastChange(want);
+  } catch (e) { $('docInfo').innerHTML = '<span class="err">Couldn\'t load it: ' + esc(e.message) + '</span>'; }
+}
+async function lastChange(want) {
+  try {
+    const c = (await gh(repo('/commits?path=' + encodeURIComponent(DOCS[want][1]) + '&sha=' + BRANCH + '&per_page=1')))[0];
+    if (c && want === docIdx) $('docInfo').textContent = DOCS[want][1] + '  ·  last changed ' + ago(new Date(c.commit.committer.date)) + ' by ' + nameOf(c.author ? c.author.login : c.commit.author.name);
+  } catch (e) {}
+}
+
+// Split into sections: each heading line starts one and runs to the next heading. Section 0 is the text before the first heading.
+function splitDoc(text) {
+  const nl = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/), out = [{level: 0, title: 'Opening', start: 0}];
+  let fence = false;
+  lines.forEach((l, i) => {
+    if (/^```/.test(l)) fence = !fence;
+    const m = !fence && /^(#{1,4})\s+(.*)$/.exec(l);
+    if (m) out.push({level: m[1].length, title: m[2].replace(/[*_`]/g, ''), start: i});
+  });
+  out.forEach((s, i) => s.end = i + 1 < out.length ? out[i + 1].start : lines.length);
+  return {nl, lines, secs: out};
+}
+
+function inline(s) {
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/__(.+?)__/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?!\w)/g, '$1<em>$2</em>').replace(/(^|[^\w])_(?!\s)(.+?)_(?!\w)/g, '$1<em>$2</em>');
+  return s;
+}
+const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+function mdBlock(lines) {
+  let h = '', i = 0;
+  while (i < lines.length) {
+    const l = lines[i], t = l.trim();
+    if (!t) { i++; continue; }
+    if (/^```/.test(t)) { const b = []; i++; while (i < lines.length && !/^```/.test(lines[i].trim())) b.push(lines[i++]); i++; h += '<pre><code>' + esc(b.join('\n')) + '</code></pre>'; continue; }
+    if (/^(-{3,}|\*{3,})$/.test(t)) { h += '<hr>'; i++; continue; }
+    if (t.startsWith('>')) { const b = []; while (i < lines.length && lines[i].trim().startsWith('>')) b.push(lines[i++].trim().replace(/^>\s?/, '')); h += '<blockquote>' + mdBlock(b) + '</blockquote>'; continue; }
+    if (t.startsWith('|') && i + 1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i + 1].trim())) {
+      const head = cells(t); i += 2; const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) rows.push(cells(lines[i++]));
+      h += '<div class="tbl"><table><thead><tr>' + head.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
+        rows.map(r => '<tr>' + r.map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+      continue;
+    }
+    const li = /^\s*([-*+]|\d+[.)])\s+/;
+    if (li.test(l)) {
+      const ordered = /^\s*\d/.test(l), items = [];
+      while (i < lines.length && lines[i].trim()) {
+        if (li.test(lines[i])) items.push(lines[i].replace(li, '')); else items[items.length - 1] += ' ' + lines[i].trim();
+        i++;
+      }
+      h += (ordered ? '<ol>' : '<ul>') + items.map(x => '<li>' + inline(x) + '</li>').join('') + (ordered ? '</ol>' : '</ul>');
+      continue;
+    }
+    const p = [];
+    while (i < lines.length && lines[i].trim() && !/^(```|>|\||#{1,6}\s|(-{3,}|\*{3,})\s*$)/.test(lines[i].trim()) && !li.test(lines[i])) p.push(lines[i++].trim());
+    if (!p.length) { p.push(lines[i++]); }
+    h += '<p>' + inline(p.join(' ')) + '</p>';
+  }
+  return h;
+}
+function renderDoc() {
+  const d = splitDoc(docText); docLines = d.lines; sections = d.secs;
+  $('doc').innerHTML = sections.map((s, i) => {
+    const body = mdBlock(docLines.slice(s.level ? s.start + 1 : s.start, s.end));
+    if (!s.level) return body + (body ? '<div class="intro-ed"><button class="ed" data-s="0">Edit</button></div>' : '');
+    return '<h' + s.level + ' id="s' + i + '"><span>' + inline(docLines[s.start].replace(/^#+\s+/, '')) + '</span><button class="ed" data-s="' + i + '" aria-label="Edit this section">Edit</button></h' + s.level + '>' + body;
+  }).join('') + '<p style="text-align:center;margin-top:40px"><button class="ed" data-s="end">+ Add a section at the end</button></p>';
+  $('secList').innerHTML = sections.map((s, i) => s.level ? '<button class="l' + Math.max(2, s.level) + '" data-s="' + i + '">' + esc(s.title) + '</button>' : '').join('');
+}
+$('doc').addEventListener('click', e => { const b = e.target.closest('.ed'); if (b) openEditor(b.dataset.s); });
+$('secBtn').addEventListener('click', () => $('secSheet').classList.remove('hide'));
+$('secClose').addEventListener('click', () => $('secSheet').classList.add('hide'));
+$('secSheet').addEventListener('click', e => {
+  if (e.target === $('secSheet')) return $('secSheet').classList.add('hide');
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  $('secSheet').classList.add('hide');
+  const h = $('s' + b.dataset.s); if (h) window.scrollTo({top: h.getBoundingClientRect().top + scrollY - $('hdr').offsetHeight - 8});
+});
+
+/* ---------- editing one section ---------- */
+const draftKey = () => 'mw.draft.' + editing.doc[1] + '#' + (editing.isNew ? '+end' : editing.original.split(/\r?\n/)[0]);
+function openEditor(which) {
+  const isNew = which === 'end';
+  const s = isNew ? null : sections[+which];
+  const original = isNew ? '' : docLines.slice(s.start, s.end).join('\n').replace(/\s+$/, '');
+  editing = {isNew, original, doc: DOCS[docIdx]};
+  $('edTitle').textContent = isNew ? 'New section' : (s.level ? s.title : 'Opening');
+  const draft = store.get(draftKey());
+  $('edText').value = draft != null ? draft : (isNew ? '## ' : original);
+  $('edMsg').textContent = draft != null ? 'Picked up your unsaved draft from last time.' : 'Markdown: ## heading, **bold**, _italic_, - list. Add a new section by typing a new ## heading.';
+  $('edMsg').className = 'msg';
+  $('editor').classList.remove('hide'); document.body.style.overflow = 'hidden';
+  $('edText').focus(); $('edText').setSelectionRange(0, 0); $('edText').scrollTop = 0;
+}
+function closeEditor() { $('editor').classList.add('hide'); document.body.style.overflow = ''; editing = null; }
+$('edText').addEventListener('input', () => { if (editing) store.set(draftKey(), $('edText').value); });
+$('edCancel').addEventListener('click', () => {
+  if (editing && $('edText').value.replace(/\s+$/, '') !== editing.original && !$('edCancel').dataset.sure) {
+    $('edMsg').textContent = 'You have changes. Tap Cancel again to throw them away.'; $('edMsg').className = 'msg err'; $('edCancel').dataset.sure = '1';
+    setTimeout(() => delete $('edCancel').dataset.sure, 4000); return;
+  }
+  if (editing) store.set(draftKey(), null);
+  delete $('edCancel').dataset.sure; closeEditor();
+});
+
+// Put the new text in place of the section's old text inside the doc as it is on GitHub right now.
+function applyEdit(full, ed, newText) {
+  const d = splitDoc(full), nl = d.nl, body = newText.replace(/\s+$/, '').split(/\r?\n/).join(nl);
+  if (ed.isNew) return full.replace(/\s+$/, '') + nl + nl + body + nl;
+  // Match whole lines only (so "## Cast" never matches inside "### Cast"), and only if it's there exactly once.
+  const norm = full.split(/\r?\n/).join('\n'), pad = '\n' + norm + '\n', key = '\n' + ed.original + '\n';
+  const hit = pad.indexOf(key);
+  if (hit < 0 || pad.indexOf(key, hit + 1) >= 0) return null;   // someone else changed this section
+  const at = hit, after = norm.slice(at + ed.original.length);
+  const out = norm.slice(0, at) + newText.replace(/\s+$/, '') + (body && after && !after.startsWith('\n') ? '\n' : '') + after;
+  return out.split('\n').join(nl);
+}
+$('edSave').addEventListener('click', async () => {
+  if (!editing) return;
+  const text = $('edText').value, ed = editing;
+  if (text.replace(/\s+$/, '') === ed.original) return closeEditor();
+  $('edSave').disabled = true; $('edMsg').className = 'msg'; $('edMsg').textContent = 'Saving to GitHub...';
+  const what = ed.isNew ? (text.split('\n')[0].replace(/^#+\s*/, '') || 'new section') : $('edTitle').textContent;
+  try {
+    for (let tries = 0; ; tries++) {
+      const cur = await fetchDoc(ed.doc[1]);
+      const next = applyEdit(cur.text, ed, text);
+      if (next == null) {
+        // Someone changed this section while you wrote. Show their version under yours and save over theirs next time.
+        const d = splitDoc(cur.text), head = ed.original.split(/\r?\n/)[0];
+        const same = ed.isNew ? [] : d.secs.filter(s => (s.level ? d.lines[s.start] : d.lines[0]) === head && (s.level || !ed.original.startsWith('#')));
+        if (same.length !== 1) throw Object.assign(new Error('Someone else changed or renamed this section while you wrote. Copy your text before you leave this screen.'), {keep: true});
+        const theirs = d.lines.slice(same[0].start, same[0].end).join('\n').replace(/\s+$/, '');
+        ed.original = theirs;
+        $('edText').value = text.replace(/\s+$/, '') + '\n\n======== THEIR NEWER VERSION (merge, then delete this line and what you don\'t need) ========\n\n' + theirs;
+        store.set(draftKey(), $('edText').value);
+        throw Object.assign(new Error('Someone else changed this section while you wrote. Their version is now below yours: merge the two, then Save.'), {keep: true});
+      }
+      try {
+        await gh(repo('/contents/' + ed.doc[1]), {method: 'PUT', body: {message: ed.doc[0] + ': ' + what + ' (from phone)', content: b64enc(next), sha: cur.sha, branch: BRANCH}});
+        break;
+      } catch (e) { if ((e.status === 409 || e.status === 422) && tries < 2) continue; throw e; }
+    }
+    store.set(draftKey(), null); closeEditor(); docSha = ''; await loadDoc();
+  } catch (e) {
+    $('edMsg').className = 'msg err'; $('edMsg').textContent = e.keep ? e.message : 'Not saved: ' + e.message + ' Your draft is kept on this phone.';
+  } finally { $('edSave').disabled = false; }
+});
+
+/* ---------- messages ---------- */
+let chatMsgs = [];
+async function loadChat(first) {
+  try {
+    if (!chatIssue) {
+      const found = (await gh(repo('/issues?labels=hub-chat&state=all&per_page=5')))[0];
+      if (!found) { $('chat').innerHTML = '<p class="note">No messages yet. Say hello!</p>'; return; }
+      chatIssue = found.number;
+    }
+    const info = await gh(repo('/issues/' + chatIssue));
+    const last = Math.max(1, Math.ceil(info.comments / 100)), list = [];
+    for (let p = Math.max(1, last - 1); p <= last; p++) list.push(...await gh(repo('/issues/' + chatIssue + '/comments?per_page=100&page=' + p)));
+    chatMsgs = list.map(c => ({id: c.id, who: c.user.login, text: c.body || '', when: new Date(c.created_at)}));
+    const newest = chatMsgs.length ? chatMsgs[chatMsgs.length - 1].id : 0;
+    if (first || newest !== lastChatId) renderChat(first);
+    lastChatId = newest;
+  } catch (e) { if (first) $('chat').innerHTML = '<p class="note err">Couldn\'t load messages: ' + esc(e.message) + '</p>'; }
+}
+function renderChat(toEnd) {
+  const atEnd = toEnd || innerHeight + scrollY >= document.body.scrollHeight - 80;
+  let prev = null;
+  $('chat').innerHTML = chatMsgs.length ? chatMsgs.map(m => {
+    const run = prev && prev.who === m.who && (m.when - prev.when) < 5 * 60000; prev = m;
+    if (run) return '<div class="cont">' + esc(m.text) + '</div>';
+    return '<div class="m' + (m.who === me ? ' me' : '') + '">' + avatar(m.who) + '<div><span class="n">' + esc(nameOf(m.who)) + '</span><span class="t">' +
+      esc(ago(m.when)) + ' · ' + esc(m.when.toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'})) + '</span><div class="b">' + esc(m.text) + '</div></div></div>';
+  }).join('') : '<p class="note">No messages yet. Say hello!</p>';
+  if (atEnd) window.scrollTo(0, document.body.scrollHeight);
+}
+$('sendIn').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
+$('sendForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = $('sendIn').value.trim(); if (!t) return;
+  $('sendBtn').disabled = true;
+  try {
+    if (!chatIssue) { const found = (await gh(repo('/issues?labels=hub-chat&state=all&per_page=5')))[0]; if (!found) throw new Error('Open the Messages tab in the Hub on a PC once first.'); chatIssue = found.number; }
+    const c = await gh(repo('/issues/' + chatIssue + '/comments'), {method: 'POST', body: {body: t}});
+    $('sendIn').value = ''; $('sendIn').style.height = '';
+    if (!chatMsgs.some(m => m.id === c.id)) chatMsgs.push({id: c.id, who: me, text: t, when: new Date(c.created_at)});
+    lastChatId = c.id; renderChat(true);
+  } catch (err) { $('chat').insertAdjacentHTML('beforeend', '<p class="note err">Not sent: ' + esc(err.message) + '</p>'); }
+  finally { $('sendBtn').disabled = false; }
+});
+
+/* ---------- tasks ---------- */
+const isTask = i => !i.pull_request && !i.labels.some(l => l.name === 'hub-status' || l.name === 'hub-chat');
+async function loadTasks() {
+  $('taskInfo').textContent = 'Loading...';
+  try {
+    const open = (await gh(repo('/issues?state=open&per_page=100'))).filter(isTask);
+    const done = (await gh(repo('/issues?state=closed&sort=updated&per_page=30'))).filter(isTask);
+    const has = (i, n) => i.labels.some(l => l.name === n);
+    const card = (i, cls) => '<a class="task ' + (cls || '') + '" href="' + esc(i.html_url) + '" target="_blank" rel="noopener">' + esc(i.title) +
+      '<small>' + (i.assignees.length ? esc(i.assignees.map(a => nameOf(a.login)).join(', ')) + ' · ' : '') + esc(ago(new Date(i.updated_at))) + '</small></a>';
+    const group = (title, list, cls) => list.length ? '<h4>' + title + ' (' + list.length + ')</h4>' + list.map(i => card(i, cls)).join('') : '';
+    const sug = open.filter(i => has(i, 'suggestion')), work = open.filter(i => !has(i, 'suggestion'));
+    $('tasks').innerHTML = group('Doing', work.filter(i => has(i, 'doing'))) + group('To do', work.filter(i => !has(i, 'doing'))) +
+      group('Suggestions', sug) + group('Recently done', done.filter(i => i.state_reason !== 'not_planned'), 'done');
+    $('taskInfo').textContent = 'Tap one to open it on GitHub.';
+  } catch (e) { $('taskInfo').innerHTML = '<span class="err">Couldn\'t load tasks: ' + esc(e.message) + '</span>'; }
+}
+$('ideaForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = $('ideaIn').value.trim(); if (!t) return;
+  try { await gh(repo('/issues'), {method: 'POST', body: {title: t, body: '', labels: ['suggestion']}}); $('ideaIn').value = ''; loadTasks(); }
+  catch (err) { $('taskInfo').innerHTML = '<span class="err">Not added: ' + esc(err.message) + '</span>'; }
+});
+
+start();
+}
+</script>
+</body>
+</html>
