@@ -44,6 +44,8 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 .seg button{min-height:38px;padding:0 12px;background:none;font-size:15px}
 .seg button.on{background:var(--bg);color:var(--lamp)}
 .note{color:var(--dim);font-size:14px;padding:0 16px}
+.kind{margin:2px 12px 6px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:15px;line-height:1.35}
+.kind.s{background:#3a2a12;color:var(--lamp)}.kind.l{background:var(--panel);color:var(--dim)}
 .err{color:var(--warn)}
 /* story */
 .doc{font-family:var(--read);font-size:17px;line-height:1.65;padding:4px 18px 40px;max-width:720px;margin:0 auto}
@@ -131,6 +133,7 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 <main id="app" class="hide">
   <div id="tab-story">
     <div class="bar"><button id="docBtn" class="grow" style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></button><button id="secBtn">Sections</button></div>
+    <p class="kind" id="docKind"></p>
     <p class="note" id="docInfo"></p>
     <article class="doc" id="doc"></article>
   </div>
@@ -169,6 +172,19 @@ const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 const [OWNER, REPO] = (store.get('mw.repo') || 'Jebadiah04/minehorror').split('/');
+// Phones keep a copy of this page for a while. Each time it opens, ask for the newest one, and switch to it if it's
+// different. publish_phone.ps1 stamps PAGE_VERSION when it uploads; 'dev' = a copy that isn't online.
+const PAGE_VERSION = '81793cd027';
+if (PAGE_VERSION !== 'dev') (async () => {
+  try {
+    const t = await (await fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})).text();
+    const m = /PAGE_VERSION = '([^']+)'/.exec(t), once = 'mw.reloaded.' + (m && m[1]);
+    if (m && m[1] !== PAGE_VERSION && m[1] !== 'dev' && !sessionStorage.getItem(once)) {
+      sessionStorage.setItem(once, '1');
+      location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+    }
+  } catch (e) {}
+})();
 let DOCS = [LORE], events = [];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token = store.get('mw.token'), me = '', docIdx = 0, tab = 'story';
@@ -304,6 +320,8 @@ async function fetchDoc(path) {
 async function loadDoc() {
   if (docIdx >= DOCS.length) docIdx = 0;
   $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
+  $('docKind').className = 'kind ' + (isLore() ? 'l' : 's');
+  $('docKind').textContent = isLore() ? 'Lore: the final copy. Read only on phones.' : 'Script: your plans. Tap Edit on any section to change it.';
   if (!docSha) { $('doc').innerHTML = ''; $('docInfo').textContent = 'Loading ' + DOCS[docIdx][0] + '...'; }
   const want = docIdx;
   try {
@@ -311,14 +329,14 @@ async function loadDoc() {
     const changed = f.sha !== docSha;
     docText = f.text; docSha = f.sha;
     if (changed) renderDoc();
-    $('docInfo').textContent = DOCS[docIdx][1] + (isLore() ? '  ·  final copy, read only' : '');
+    $('docInfo').textContent = DOCS[docIdx][1];
     lastChange(want);
   } catch (e) { $('docInfo').innerHTML = '<span class="err">Couldn\'t load it: ' + esc(e.message) + '</span>'; }
 }
 async function lastChange(want) {
   try {
     const c = (await gh(repo('/commits?path=' + encodeURIComponent(DOCS[want][1]) + '&sha=' + BRANCH + '&per_page=1')))[0];
-    if (c && want === docIdx) $('docInfo').textContent = DOCS[want][1] + (want === 0 ? '  ·  final copy, read only' : '') + '  ·  last changed ' + ago(new Date(c.commit.committer.date)) + ' by ' + nameOf(c.author ? c.author.login : c.commit.author.name);
+    if (c && want === docIdx) $('docInfo').textContent = DOCS[want][1] + '  ·  last changed ' + ago(new Date(c.commit.committer.date)) + ' by ' + nameOf(c.author ? c.author.login : c.commit.author.name);
   } catch (e) {}
 }
 
