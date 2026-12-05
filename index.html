@@ -149,7 +149,7 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
   </div>
 </main>
 
-<div class="sheet hide" id="docSheet"><div><h3>Read</h3><div class="list" id="docList"></div><button id="docClose">Close</button></div></div>
+<div class="sheet hide" id="docSheet"><div><h3>Open</h3><div class="list" id="docList"></div><button id="docClose">Close</button></div></div>
 
 <div class="sheet hide" id="secSheet"><div><h3>Sections</h3><div class="list" id="secList"></div><button id="secClose">Close</button></div></div>
 
@@ -162,8 +162,9 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 <script>
 {
 // Scripts are where the plans get written, so they can be edited here. The Lore is the final copy: read only on phones.
-const BRANCH = 'main', PROFILES = 'hub-profiles', LORE = ['Lore Bible', 'Docs/Lore.md'];
-const isLore = () => DOCS[docIdx][1] === LORE[1];
+// The Lore docs (the Hub's Lore page, without its scripts). DOCS = these first, then the scripts.
+const BRANCH = 'main', PROFILES = 'hub-profiles', LORES = [['Lore Bible', 'Docs/Lore.md'], ['Mine Levels', 'Docs/Mine_Levels.md']];
+const isLore = () => docIdx < LORES.length;
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 // The Hub's Phone code opens this page as ...#k=<the Hub's GitHub sign-in>&r=<owner>/<repo>. Keep them, then wipe the address.
@@ -175,7 +176,7 @@ const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},
 const [OWNER, REPO] = (store.get('mw.repo') || 'Jebadiah04/minehorror').split('/');
 // Phones keep a copy of this page for a while. Each time it opens, ask for the newest one, and switch to it if it's
 // different. publish_phone.ps1 stamps PAGE_VERSION when it uploads; 'dev' = a copy that isn't online.
-const PAGE_VERSION = '44eb9058bc';
+const PAGE_VERSION = '5b1c2d9bbf';
 if (PAGE_VERSION !== 'dev') (async () => {
   try {
     const t = await (await fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})).text();
@@ -186,7 +187,7 @@ if (PAGE_VERSION !== 'dev') (async () => {
     }
   } catch (e) {}
 })();
-let DOCS = [LORE], events = [];
+let DOCS = LORES.slice(), events = [];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token = store.get('mw.token'), me = '', docIdx = 0, tab = 'scripts', listErr = '';
 let docText = '', docSha = '', docLines = [], sections = [], editing = null, chatIssue = 0, chatTimer = 0, lastChatId = 0;
@@ -230,8 +231,9 @@ $('signForm').addEventListener('submit', e => { e.preventDefault(); const t = $(
 $('outBtn').addEventListener('click', () => { token = null; store.set('mw.token', null); clearInterval(chatTimer); showSignIn('Signed out. Your sign-in is gone from this phone.'); });
 
 /* ---------- tabs ---------- */
-// Scripts and Lore share one reader: Scripts shows the picked script (editable), Lore shows the Lore Bible (read only).
-const pickScript = () => { const want = store.get('mw.docPath'), i = DOCS.findIndex((d, k) => k > 0 && d[1] === want); return i > 0 ? i : 1; };
+// Scripts and Lore share one reader: Scripts shows the picked script (editable), Lore the picked Lore doc (read only).
+const pickScript = () => { const want = store.get('mw.docPath'), i = DOCS.findIndex((d, k) => k >= LORES.length && d[1] === want); return i >= 0 ? i : LORES.length; };
+const pickLore = () => { const i = LORES.findIndex(d => d[1] === store.get('mw.lorePath')); return i >= 0 ? i : 0; };
 function showTab(t) {
   tab = t; store.set('mw.tab', t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
@@ -239,10 +241,10 @@ function showTab(t) {
   ['story', 'chat', 'tasks'].forEach(n => $('tab-' + n).classList.toggle('hide', n !== panel));
   clearInterval(chatTimer);
   if (panel === 'story') {
-    $('docBtn').classList.toggle('hide', t === 'lore');
+    $('docBtn').classList.remove('hide');
     $('secBtn').classList.remove('hide');
-    if (t === 'scripts' && DOCS.length < 2) return noScripts();
-    const idx = t === 'lore' ? 0 : pickScript();
+    if (t === 'scripts' && DOCS.length <= LORES.length) return noScripts();
+    const idx = t === 'lore' ? pickLore() : pickScript();
     if (idx !== docIdx) { docIdx = idx; docSha = ''; window.scrollTo(0, 0); }
     loadDoc();
   }
@@ -299,7 +301,7 @@ async function loadDocList() {
   extra.push(...(await ls('Docs/Scripts')).map(f => f.path));
   for (const pth of extra) if (!known.has(pth.toLowerCase())) { known.add(pth.toLowerCase()); list.push({title: tidy(pth), path: pth}); }
   events = list;
-  DOCS = [LORE].concat(list.filter(e => e.path).map(e => [e.title, e.path]));
+  DOCS = LORES.concat(list.filter(e => e.path).map(e => [e.title, e.path]));
   const i = DOCS.findIndex(d => d[1] === cur);
   docIdx = i >= 0 ? i : 0;
   listErr = '';
@@ -307,6 +309,12 @@ async function loadDocList() {
 }
 function renderDocList() {
   let n = 0;
+  if (isLore()) {
+    $('docList').innerHTML = '<div class="cap">Lore, the final copy (read only)</div>' +
+      LORES.map((d, k) => '<button data-p="' + esc(d[1]) + '"' + (k === docIdx ? ' class="on"' : '') + '>' + esc(d[0]) + '</button>').join('');
+    $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
+    return;
+  }
   $('docList').innerHTML = '<div class="cap">Scripts, in story order</div>' +
     (events.length ? events.map(e => { n++;
       const num = '<span class="num">' + n + '.</span>';
@@ -322,14 +330,14 @@ function noScripts() {
   $('doc').innerHTML = '<p style="text-align:center"><button class="go" id="retryList">Try again</button></p>';
   $('retryList').onclick = async () => { $('docKind').textContent = 'Loading...'; try { await loadDocList(); } catch (e) { listErr = e.message; } showTab('scripts'); };
 }
-$('docBtn').addEventListener('click', () => { renderDocList(); $('docSheet').classList.remove('hide'); loadDocList().catch(() => {}); });
+$('docBtn').addEventListener('click', () => { renderDocList(); $('docSheet').classList.remove('hide'); if (!isLore()) loadDocList().catch(() => {}); });
 $('docClose').addEventListener('click', () => $('docSheet').classList.add('hide'));
 $('docSheet').addEventListener('click', e => {
   if (e.target === $('docSheet')) return $('docSheet').classList.add('hide');
   const b = e.target.closest('[data-p]'); if (!b) return;
   $('docSheet').classList.add('hide');
   const i = DOCS.findIndex(d => d[1] === b.dataset.p); if (i < 0) return;
-  docIdx = i; store.set('mw.docPath', DOCS[i][1]); docSha = ''; window.scrollTo(0, 0); loadDoc();
+  docIdx = i; store.set(isLore() ? 'mw.lorePath' : 'mw.docPath', DOCS[i][1]); docSha = ''; window.scrollTo(0, 0); loadDoc();
 });
 
 async function fetchDoc(path) {
