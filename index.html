@@ -46,6 +46,7 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 .note{color:var(--dim);font-size:14px;padding:0 16px}
 .kind{margin:2px 12px 6px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:15px;line-height:1.35}
 .kind.s{background:#3a2a12;color:var(--lamp)}.kind.l{background:var(--panel);color:var(--dim)}
+.kind.err{color:var(--warn)}
 .err{color:var(--warn)}
 /* story */
 .doc{font-family:var(--read);font-size:17px;line-height:1.65;padding:4px 18px 40px;max-width:720px;margin:0 auto}
@@ -111,7 +112,7 @@ main{padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
 <body>
 <header id="hdr" class="hide">
   <div class="top"><div class="brand"><b>Mineworks</b> Hub</div><span class="who" id="who"></span><button class="ghost" id="outBtn" style="padding:0 6px">Sign out</button></div>
-  <nav><button data-tab="story" class="on">Story</button><button data-tab="chat">Messages</button><button data-tab="tasks">Tasks</button></nav>
+  <nav><button data-tab="scripts" class="on">Scripts</button><button data-tab="lore">Lore</button><button data-tab="chat">Messages</button><button data-tab="tasks">Tasks</button></nav>
 </header>
 
 <section id="signin" class="signin hide">
@@ -174,7 +175,7 @@ const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},
 const [OWNER, REPO] = (store.get('mw.repo') || 'Jebadiah04/minehorror').split('/');
 // Phones keep a copy of this page for a while. Each time it opens, ask for the newest one, and switch to it if it's
 // different. publish_phone.ps1 stamps PAGE_VERSION when it uploads; 'dev' = a copy that isn't online.
-const PAGE_VERSION = '81793cd027';
+const PAGE_VERSION = '44eb9058bc';
 if (PAGE_VERSION !== 'dev') (async () => {
   try {
     const t = await (await fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})).text();
@@ -187,7 +188,7 @@ if (PAGE_VERSION !== 'dev') (async () => {
 })();
 let DOCS = [LORE], events = [];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let token = store.get('mw.token'), me = '', docIdx = 0, tab = 'story';
+let token = store.get('mw.token'), me = '', docIdx = 0, tab = 'scripts', listErr = '';
 let docText = '', docSha = '', docLines = [], sections = [], editing = null, chatIssue = 0, chatTimer = 0, lastChatId = 0;
 const names = {}, photos = {};
 
@@ -220,20 +221,31 @@ async function start() {
   $('signin').classList.add('hide'); $('hdr').classList.remove('hide'); $('app').classList.remove('hide');
   $('who').textContent = me;
   loadProfiles();
-  try { await loadDocList(); } catch (e) {}
-  showTab(store.get('mw.tab') || 'story');
+  try { await loadDocList(); } catch (e) { listErr = e.message; }
+  const saved = store.get('mw.tab');
+  showTab(['scripts', 'lore', 'chat', 'tasks'].includes(saved) ? saved : 'scripts');
 }
 function showSignIn(msg) { $('hdr').classList.add('hide'); $('app').classList.add('hide'); $('signin').classList.remove('hide'); $('signMsg').textContent = msg; $('signMsg').className = /^Signed out/.test(msg) || !msg ? 'note' : 'note err'; }
 $('signForm').addEventListener('submit', e => { e.preventDefault(); const t = $('tokIn').value.trim(); if (!t) return; token = t; store.set('mw.token', t); $('tokIn').value = ''; $('signMsg').textContent = 'Checking...'; start(); });
 $('outBtn').addEventListener('click', () => { token = null; store.set('mw.token', null); clearInterval(chatTimer); showSignIn('Signed out. Your sign-in is gone from this phone.'); });
 
 /* ---------- tabs ---------- */
+// Scripts and Lore share one reader: Scripts shows the picked script (editable), Lore shows the Lore Bible (read only).
+const pickScript = () => { const want = store.get('mw.docPath'), i = DOCS.findIndex((d, k) => k > 0 && d[1] === want); return i > 0 ? i : 1; };
 function showTab(t) {
   tab = t; store.set('mw.tab', t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  ['story', 'chat', 'tasks'].forEach(n => $('tab-' + n).classList.toggle('hide', n !== t));
+  const panel = t === 'scripts' || t === 'lore' ? 'story' : t;
+  ['story', 'chat', 'tasks'].forEach(n => $('tab-' + n).classList.toggle('hide', n !== panel));
   clearInterval(chatTimer);
-  if (t === 'story') loadDoc();
+  if (panel === 'story') {
+    $('docBtn').classList.toggle('hide', t === 'lore');
+    $('secBtn').classList.remove('hide');
+    if (t === 'scripts' && DOCS.length < 2) return noScripts();
+    const idx = t === 'lore' ? 0 : pickScript();
+    if (idx !== docIdx) { docIdx = idx; docSha = ''; window.scrollTo(0, 0); }
+    loadDoc();
+  }
   if (t === 'chat') { loadChat(true); chatTimer = setInterval(() => { if (!document.hidden) loadChat(false); }, 20000); }
   if (t === 'tasks') loadTasks();
 }
@@ -271,7 +283,7 @@ const tcells = row => { const out = []; let cur = ''; const r = row.trim().repla
 const unlink = c => { const m = /\]\(\s*<?([^)>]+)>?\s*\)/.exec(c); let p = (m ? m[1] : c).trim().replace(/^`|`$/g, '').replace(/\\/g, '/'); return p.replace(/^Docs\//i, ''); };
 const tidy = f => f.replace(/^.*\//, '').replace(/\.md$/i, '').replace(/_/g, ' ');
 async function loadDocList() {
-  const list = []; let haveOrder = false;
+  const cur = DOCS[docIdx] && DOCS[docIdx][1], list = []; let haveOrder = false;
   try {
     const f = await gh(repo('/contents/Docs/Story_Order.md?ref=' + BRANCH)); haveOrder = true;
     for (const raw of b64dec(f.content).split(/\r?\n/)) {
@@ -288,20 +300,27 @@ async function loadDocList() {
   for (const pth of extra) if (!known.has(pth.toLowerCase())) { known.add(pth.toLowerCase()); list.push({title: tidy(pth), path: pth}); }
   events = list;
   DOCS = [LORE].concat(list.filter(e => e.path).map(e => [e.title, e.path]));
-  const want = store.get('mw.docPath'), i = DOCS.findIndex(d => d[1] === want);
-  if (i >= 0) docIdx = i; else if (!want) docIdx = DOCS.length > 1 ? 1 : 0; else if (docIdx >= DOCS.length) docIdx = 0;   // first time: the first script
+  const i = DOCS.findIndex(d => d[1] === cur);
+  docIdx = i >= 0 ? i : 0;
+  listErr = '';
   renderDocList();
 }
 function renderDocList() {
   let n = 0;
-  $('docList').innerHTML = '<div class="cap">Scripts, in story order (edit these)</div>' +
+  $('docList').innerHTML = '<div class="cap">Scripts, in story order</div>' +
     (events.length ? events.map(e => { n++;
       const num = '<span class="num">' + n + '.</span>';
       return e.path ? '<button data-p="' + esc(e.path) + '"' + (DOCS[docIdx][1] === e.path ? ' class="on"' : '') + '>' + num + esc(e.title) + '</button>'
-                    : '<div class="none">' + num + esc(e.title) + ' (no script yet)</div>'; }).join('') : '<div class="none">No scripts yet.</div>') +
-    '<div class="cap">The final copy (read only)</div>' +
-    '<button data-p="' + esc(LORE[1]) + '"' + (isLore() ? ' class="on"' : '') + '>' + esc(LORE[0]) + '</button>';
+                    : '<div class="none">' + num + esc(e.title) + ' (no script yet)</div>'; }).join('') : '<div class="none">No scripts yet.</div>');
   $('docBtn').textContent = DOCS[docIdx][0] + '  ▾';
+}
+// The Scripts tab with nothing to show: say why, with a way to try again.
+function noScripts() {
+  $('docKind').className = 'kind ' + (listErr ? 'l err' : 'l');
+  $('docKind').textContent = listErr ? "Couldn't load the list of scripts: " + listErr : "No scripts yet. Start one in the Hub's Scripts tab on a PC.";
+  $('docInfo').textContent = ''; $('docBtn').classList.add('hide'); $('secBtn').classList.add('hide');
+  $('doc').innerHTML = '<p style="text-align:center"><button class="go" id="retryList">Try again</button></p>';
+  $('retryList').onclick = async () => { $('docKind').textContent = 'Loading...'; try { await loadDocList(); } catch (e) { listErr = e.message; } showTab('scripts'); };
 }
 $('docBtn').addEventListener('click', () => { renderDocList(); $('docSheet').classList.remove('hide'); loadDocList().catch(() => {}); });
 $('docClose').addEventListener('click', () => $('docSheet').classList.add('hide'));
